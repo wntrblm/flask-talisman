@@ -250,6 +250,38 @@ class TestTalismanExtension(unittest.TestCase):
             )
             self.assertEqual(len(flask.request.csp_nonce), NONCE_LENGTH)
 
+    def testContentSecurityPolicyNonceInheritsDefaultSrc(self):
+        self.talisman.content_security_policy = {
+            'default-src': ["'self'", 'example.com'],
+            'object-src': "'none'",
+        }
+        self.talisman.content_security_policy_nonce_in = [
+            'script-src', 'style-src']
+
+        with self.app.test_client() as client:
+            response = client.get('/with_nonce',
+                                  environ_overrides=HTTPS_ENVIRON)
+
+            csp = response.headers['Content-Security-Policy']
+            nonce = flask.request.csp_nonce
+
+            self.assertIn(
+                "script-src 'self' example.com 'nonce-{}'".format(nonce), csp)
+            self.assertIn(
+                "style-src 'self' example.com 'nonce-{}'".format(nonce), csp)
+
+    def testContentSecurityPolicyNonceInheritsStringDefaultSrc(self):
+        self.talisman.content_security_policy = {'default-src': "'self'"}
+        self.talisman.content_security_policy_nonce_in = ['script-src']
+
+        with self.app.test_client() as client:
+            response = client.get('/with_nonce',
+                                  environ_overrides=HTTPS_ENVIRON)
+
+            self.assertIn(
+                "script-src 'self' 'nonce-{}'".format(flask.request.csp_nonce),
+                response.headers['Content-Security-Policy'])
+
     def testDecorator(self):
         @self.app.route('/nocsp')
         @self.talisman(content_security_policy=None)
