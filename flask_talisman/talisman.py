@@ -326,6 +326,17 @@ class Talisman(object):
 
             policies.append(policy_part)
 
+        # A fetch directive that is not defined falls back to default-src,
+        # so emit it with default-src's value when a nonce is requested.
+        if hasattr(flask.request, 'csp_nonce') and 'default-src' in policy:
+            for section in local_options['content_security_policy_nonce_in']:
+                if section not in policy:
+                    default = policy['default-src']
+                    if not isinstance(default, str):
+                        default = ' '.join(default)
+                    policies.append("{} {} 'nonce-{}'".format(
+                        section, default, flask.request.csp_nonce))
+
         policy = '; '.join(policies)
 
         return policy
